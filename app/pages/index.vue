@@ -1,138 +1,149 @@
 <script setup lang="ts">
-definePageMeta({ colorMode: 'light' })
+import { ref, computed, onMounted } from 'vue'
+
+definePageMeta({
+  colorMode: 'light'
+})
 
 const { data: b } = await useFetch('/api/info.json', { default: () => null })
 
-// SEO & Metadata
-useSeoMeta({
-  title: `${b.value?.title || 'Dental Clinic'} | Dental Clinic in ${b.value?.complete_address?.city || 'Karachi'}`,
-  description: `Professional dental care at ${b.value?.title || 'Noor Dental Clinic'} in ${b.value?.complete_address?.city || 'Karachi'}. Expert services for your oral health.`,
-  ogTitle: `${b.value?.title || 'Dental Clinic'}`,
-  ogDescription: `Professional dental care in ${b.value?.complete_address?.city || 'Karachi'}.`,
-  ogType: 'website',
-  twitterCard: 'summary_large_image',
-  twitterTitle: `${b.value?.title || 'Dental Clinic'}`,
-  twitterDescription: `Professional dental care in ${b.value?.complete_address?.city || 'Karachi'}.`
+// Normalization Helpers
+const cleanString = (value: unknown): string => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : ''
+const safeArray = <T = unknown>(value: unknown): T[] => Array.isArray(value) ? value as T[] : []
+const safeNumber = (value: unknown): number | null => {
+  const n = Number(value); return Number.isFinite(n) ? n : null
+}
+
+const businessName = computed(() => cleanString(b.value?.title) || 'Noor Dental Clinic')
+const businessAddress = computed(() => cleanString(b.value?.address))
+const businessPhone = computed(() => cleanString(b.value?.phone))
+
+// SEO & Schema
+useHead({
+  htmlAttrs: { lang: 'en', class: 'scroll-smooth' },
+  title: `${businessName.value} | Dental Clinic in Karachi`
 })
 
-// Mandatory OG Images
+useSeoMeta({
+  title: `${businessName.value} | Dental Clinic in Karachi`,
+  description: 'Expert dental care in Karachi. Services include root canals, wisdom tooth removal, and cosmetic treatments. Professional, painless, and hygiene-focused care.',
+  ogTitle: `${businessName.value} | Dental Clinic in Karachi`,
+  ogDescription: 'Expert dental care in Karachi. Services include root canals, wisdom tooth removal, and cosmetic treatments. Professional, painless, and hygiene-focused care.',
+  ogType: 'website',
+  twitterCard: 'summary_large_image'
+})
+
 defineOgImage('BusinessInfo.takumi', {}, { key: 'og', width: 1200, height: 630 })
 defineOgImage('BusinessInfoSquare.takumi', {}, { key: 'whatsapp', width: 800, height: 800 })
 
-// Schema
-useSchemaOrg([
-  defineLocalBusiness({
-    name: b.value?.title,
-    address: b.value?.address,
-    telephone: b.value?.phone,
-    geo: { latitude: b.value?.latitude, longitude: b.value?.longitude }
-  })
-])
+// Mobile Menu
+const isMenuOpen = ref(false)
 
-// State
-const isMobileMenuOpen = ref(false)
-const form = reactive({ name: '', email: '', phone: '', message: '' })
-const formStatus = ref<'idle' | 'sending' | 'success' | 'error'>('idle')
+// Contact Form State
+const form = ref({ name: '', email: '', phone: '', message: '', website: '' })
+const status = ref<'idle' | 'sending' | 'success'>('idle')
 
-// Helpers
-const cleanString = (val: unknown) => (typeof val === 'string' ? val.trim() : '')
-const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const today = ref('')
-onMounted(() => {
-  const d = new Date().getDay()
-  today.value = days[d === 0 ? 6 : d - 1]
-})
-
-function submitForm() {
-  if (!form.name || !form.email || !form.message) return
-  formStatus.value = 'sending'
-  const mailto = `mailto:${'info@example.com'}?subject=${encodeURIComponent('Enquiry from ' + form.name)}&body=${encodeURIComponent(`Name: ${form.name}\nEmail: ${form.email}\nPhone: ${form.phone}\n\nMessage: ${form.message}`)}`
+const submitForm = () => {
+  if (form.value.website) return // Honeypot
+  status.value = 'sending'
+  const mailto = `mailto:${'info@noordentalclinic.example'}?subject=${encodeURIComponent(`Enquiry from ${form.value.name}`)}&body=${encodeURIComponent(`Name: ${form.value.name}\nEmail: ${form.value.email}\nPhone: ${form.value.phone}\n\nMessage:\n${form.value.message}`)}`
   window.location.href = mailto
-  formStatus.value = 'success'
+  status.value = 'success'
 }
 </script>
 
 <template>
-  <div class="min-h-dvh bg-white text-gray-900" style="--brand: #0284c7; --brand-dark: #0369a1; --brand-soft: #f0f9ff; --brand-ink: #075985;">
-    <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-sm border-b border-gray-100">
-      <nav class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        <a href="#top" class="font-bold text-xl text-(--brand)">{{ b?.title }}</a>
+  <div class="min-h-screen bg-white text-gray-900" style="--brand: #0891b2; --brand-dark: #075985; --brand-soft: #e0f2fe; --brand-ink: #075985;">
+    
+    <header class="sticky top-0 z-50 border-b border-gray-100 bg-white/80 backdrop-blur-md">
+      <nav class="mx-auto flex max-w-7xl items-center justify-between p-4" aria-label="Global">
+        <a href="#hero" class="text-xl font-bold text-(--brand-ink)">{{ businessName }}</a>
         <div class="hidden md:flex gap-6 text-sm font-medium">
           <a href="#about" class="hover:text-(--brand)">About</a>
           <a href="#reviews" class="hover:text-(--brand)">Reviews</a>
           <a href="#contact" class="hover:text-(--brand)">Contact</a>
         </div>
-        <UButton :to="`tel:${b?.phone}`" icon="i-lucide-phone" label="Call Now" size="sm" class="bg-(--brand)" />
+        <UButton to="tel:+922134693527" icon="i-lucide-phone" size="sm" class="bg-(--brand) hover:bg-(--brand-dark)">Call Now</UButton>
       </nav>
     </header>
 
-    <main id="top" class="scroll-mt-16">
-      <section class="py-20 bg-(--brand-soft)">
-        <div class="max-w-7xl mx-auto px-4 text-center">
-          <h1 class="text-4xl md:text-6xl font-extrabold text-gray-900 mb-6">{{ b?.title }}</h1>
-          <p class="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">Providing expert dental care with a gentle touch. Your oral health is our priority.</p>
-          <div class="flex gap-4 justify-center">
-            <UButton to="#contact" label="Book Appointment" size="lg" class="bg-(--brand)" />
-          </div>
+    <main>
+      <section id="hero" class="relative overflow-hidden py-20 px-4 text-center">
+        <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight mb-6 text-balance">Professional Dental Care in Karachi</h1>
+        <p class="text-lg text-gray-600 mb-8 max-w-2xl mx-auto">Experience painless, professional dentistry with our expert team. From routine scaling to complex surgeries, your smile is in safe hands.</p>
+        <div class="flex gap-4 justify-center">
+          <UButton href="#contact" size="lg" class="bg-(--brand)">Book Appointment</UButton>
+          <UButton href="#reviews" variant="soft" color="gray" size="lg">Read Reviews</UButton>
         </div>
       </section>
 
-      <section id="about" class="py-20 max-w-3xl mx-auto px-4">
-        <h2 class="text-3xl font-bold mb-6">About Us</h2>
-        <p class="text-gray-600 leading-relaxed">Located in {{ b?.complete_address?.borough || 'Karachi' }}, {{ b?.title }} provides comprehensive dental services. Our team is dedicated to delivering professional care to ensure your smile stays bright and healthy.</p>
+      <section id="about" class="py-16 px-4 bg-(--brand-soft)">
+        <div class="max-w-4xl mx-auto">
+          <h2 class="text-3xl font-bold mb-6">Why Choose Us</h2>
+          <p class="text-gray-700 leading-relaxed">Noor Dental Clinic is dedicated to providing high-quality, hygienic, and painless dental services. Our team of experienced professionals, including Dr. Ali Hussain, specializes in root canals, extractions, aligners, and bridges. We prioritize patient comfort and safety in every procedure.</p>
+        </div>
       </section>
 
-      <section id="reviews" class="py-20 bg-gray-50">
-        <div class="max-w-7xl mx-auto px-4">
-          <h2 class="text-3xl font-bold mb-10">Selected Reviews</h2>
-          <div v-if="b?.user_reviews?.length" class="grid md:grid-cols-2 gap-6">
-            <div v-for="rev in b.user_reviews" :key="rev.review_id" class="p-6 bg-white rounded-xl shadow-sm border border-gray-100">
-              <div class="flex items-center gap-4 mb-4">
-                <UAvatar :src="rev.ProfilePicture" :alt="rev.Name" />
-                <div>
-                  <p class="font-semibold">{{ rev.Name }}</p>
-                  <UBadge color="orange" variant="soft">{{ rev.Rating }} Stars</UBadge>
+      <section id="reviews" class="py-16 px-4 max-w-7xl mx-auto">
+        <h2 class="text-3xl font-bold mb-8">Selected Reviews</h2>
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div v-for="rev in safeArray(b?.user_reviews).slice(0, 3)" :key="rev.review_id" class="p-6 border border-gray-100 rounded-xl shadow-sm">
+            <div class="flex items-center gap-4 mb-4">
+              <UAvatar :src="rev.ProfilePicture" :alt="rev.Name" size="sm" />
+              <div>
+                <p class="font-bold text-sm">{{ rev.Name }}</p>
+                <div class="flex text-yellow-400 text-xs">
+                  <UIcon v-for="i in 5" :key="i" name="i-lucide-star" :class="i <= rev.Rating ? 'fill-current' : 'text-gray-200'" />
                 </div>
               </div>
-              <p class="text-gray-600 text-sm leading-relaxed">{{ rev.Description }}</p>
             </div>
+            <p class="text-gray-600 text-sm italic line-clamp-4">{{ rev.text_original || rev.Description }}</p>
           </div>
         </div>
       </section>
 
-      <section id="contact" class="py-20 max-w-7xl mx-auto px-4 grid md:grid-cols-2 gap-12">
-        <div>
-          <h2 class="text-3xl font-bold mb-6">Contact Us</h2>
-          <div class="space-y-4">
-            <p class="flex items-center gap-2"><UIcon name="i-lucide-map-pin" /> {{ b?.address }}</p>
-            <p class="flex items-center gap-2"><UIcon name="i-lucide-phone" /> <a :href="`tel:${b?.phone}`" class="text-(--brand)">{{ b?.phone }}</a></p>
+      <section id="contact" class="py-16 px-4 bg-gray-50">
+        <div class="max-w-5xl mx-auto grid md:grid-cols-2 gap-12">
+          <div>
+            <h2 class="text-3xl font-bold mb-6">Get In Touch</h2>
+            <div class="space-y-4">
+              <p class="flex items-center gap-3"><UIcon name="i-lucide-map-pin" class="text-(--brand)" /> {{ businessAddress }}</p>
+              <p class="flex items-center gap-3"><UIcon name="i-lucide-phone" class="text-(--brand)" /> {{ businessPhone }}</p>
+            </div>
           </div>
+          
+          <form @submit.prevent="submitForm" class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+            <div class="mb-4">
+              <label class="block text-sm font-medium mb-1">Name</label>
+              <input v-model="form.name" required class="w-full p-2 border border-gray-200 rounded-md" />
+            </div>
+            <div class="mb-4">
+              <label class="block text-sm font-medium mb-1">Email</label>
+              <input v-model="form.email" type="email" required class="w-full p-2 border border-gray-200 rounded-md" />
+            </div>
+            <div class="mb-4">
+              <label class="block text-sm font-medium mb-1">Message</label>
+              <textarea v-model="form.message" required class="w-full p-2 border border-gray-200 rounded-md min-h-[100px]"></textarea>
+            </div>
+            <input v-model="form.website" type="text" tabindex="-1" class="hidden" aria-hidden="true" />
+            <UButton type="submit" size="lg" class="w-full bg-(--brand)">Send Message</UButton>
+            <p class="text-xs text-gray-500 mt-4 text-center">This form opens your email app with your message ready to send.</p>
+          </form>
         </div>
-        <form @submit.prevent="submitForm" class="p-8 bg-white border border-gray-100 rounded-xl shadow-sm space-y-4">
-          <div>
-            <label class="block text-sm font-medium mb-1">Name</label>
-            <input v-model="form.name" required class="w-full p-2 border rounded-md" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium mb-1">Email</label>
-            <input v-model="form.email" type="email" required class="w-full p-2 border rounded-md" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium mb-1">Message</label>
-            <textarea v-model="form.message" required rows="4" class="w-full p-2 border rounded-md"></textarea>
-          </div>
-          <input type="hidden" name="website" tabindex="-1" autocomplete="off" />
-          <button type="submit" :disabled="formStatus === 'sending'" class="w-full py-2 bg-(--brand) text-white rounded-md font-medium">Send Enquiry</button>
-          <p v-if="formStatus === 'success'" class="text-sm text-green-600">Your email app should have opened.</p>
-        </form>
       </section>
     </main>
 
-    <footer class="py-10 border-t text-center text-sm text-gray-500">
-      <p>&copy; {{ new Date().getFullYear() }} {{ b?.title }}. All rights reserved.</p>
+    <footer class="py-8 text-center text-sm text-gray-500 border-t border-gray-100">
+      &copy; {{ new Date().getFullYear() }} {{ businessName }}. All rights reserved.
     </footer>
+
+    <div class="md:hidden fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100 flex gap-4 pb-[env(safe-area-inset-bottom)]">
+      <UButton to="tel:+922134693527" icon="i-lucide-phone" class="grow bg-(--brand)">Call</UButton>
+      <UButton href="#contact" icon="i-lucide-message-circle" class="grow bg-(--brand)">Enquire</UButton>
+    </div>
   </div>
 </template>
-<style>
-.scroll-smooth { scroll-behavior: smooth; }
+
+<style scoped>
+html { scroll-behavior: smooth; }
 </style>
